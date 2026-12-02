@@ -2,6 +2,25 @@
 
 Newest entry first. Each entry: what changed, what was verified, next action.
 
+## 2026-12-02 -- `v810` rolled to 92c3037 (log volume + `mem_mb`), verified live
+
+**Rolled.** image-build run 46901626476 built 92c3037 and moved `v810`
+(first image since dbc9e54 on 2026-09-09; the only crate changes in between
+are 89cfc2a, 43f36e6, 92c3037). The owner restarted all five rs bots from
+Telegram, PaperTrader first as the canary (~15:00 UTC), then DollarDigger,
+Low-Risk Trader, CAP1K, PositionExploder (~15:13). The paper2 shadow still
+runs the old image until its next restart.
+
+**Verified.** Every new task logs `build="92c3037..."`, no ANSI, no ERROR;
+the canary placed orders within a minute. `bot-status all --memory` shows
+18/64, 18/64, 22/64, 25/64, 18/64 MB. `no ideal orders` now appears once per
+idle stretch (`cycle=1`) instead of every cycle. IncomingBytes for
+`/ecs/scalable-cluster-dev/passivbot-v8-rs` went from ~420 KB/min to ~1 KB/min
+after the restarts.
+
+**Next.** Re-check the 24 h Logs Insights breakdown and November-style
+monthly ingestion after a full day; restart the paper2 shadow when convenient.
+
 ## 2026-12-02 -- heartbeat carries the task's memory (`mem_mb`)
 
 **Why.** Container Insights was switched off on the ECS cluster to save its
