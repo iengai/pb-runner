@@ -27,6 +27,7 @@ pub mod jsonexact;
 pub mod live;
 #[cfg(feature = "engine-v8")]
 pub mod market_filter;
+pub mod mem;
 pub mod mock_exchange;
 #[cfg(feature = "engine-v8")]
 pub mod reconcile;

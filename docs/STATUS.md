@@ -2,6 +2,32 @@
 
 Newest entry first. Each entry: what changed, what was verified, next action.
 
+## 2026-12-02 -- heartbeat carries the task's memory (`mem_mb`)
+
+**Why.** Container Insights was switched off on the ECS cluster to save its
+~27 billed custom metrics (pbtb-rust PR #237). Its performance log was the only
+per-task memory source (`pbtb_ops.py bot-status --memory`: the 85%-of-limit and
+OOM-on-restart warnings, the deploy verify step, the triage OOM playbook); the
+ECS host is not SSM-managed and the bots are RunTask, so AWS/ECS has nothing
+per task.
+
+**Changed.** `crates/runner/src/mem.rs` reads the container cgroup (v2
+`memory.current` - `inactive_file`, v1 `usage_in_bytes` -
+`total_inactive_file`), the same "usage minus inactive cache" Container
+Insights reported as `MemoryUtilized`. The 60 s `heartbeat` line gains
+`mem_mb=<MiB>` (`-1` when unreadable). The limit is not reported: it is
+task-level (`memory` in the task definition), invisible from the container's
+cgroup; `bot-status` takes it from the task definition.
+
+**Verified.** fmt, clippy `-D warnings`, `cargo test --workspace` (128+19+2+2),
+with unit tests for v1/v2 parsing, missing `inactive_file`, saturation.
+Not verified on a live task: needs the next image roll.
+
+**Next.** Roll the image (pbtb-rust pipeline, user's call). After the roll,
+check one heartbeat shows `mem_mb` near the old Container Insights figure and
+that `bot-status all --memory` fills the column for every rs task. The Python
+paper2 task has no heartbeat and shows no memory until it moves to rs.
+
 ## 2026-12-02 -- CloudWatch log volume: idle cycles roll up
 
 **Why.** The AWS bill review found the v8 Rust task group

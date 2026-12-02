@@ -337,6 +337,10 @@ async fn run_bot(
                     planned_line!(debug);
                 }
                 if let Some(hb) = cycle_log.record_cycle(std::time::Instant::now(), ms, active) {
+                    // mem_mb is the per-task memory source for `bot-status
+                    // --memory` (crates/runner/src/mem.rs); -1 = not readable.
+                    let mem_mb = pb_runner::mem::container_memory_mb()
+                        .map_or(-1, |m| i64::try_from(m).unwrap_or(i64::MAX));
                     tracing::info!(
                         cycle = runner.cycles,
                         cycles = hb.cycles,
@@ -345,6 +349,7 @@ async fn run_bot(
                         ms_mean = hb.ms_mean,
                         ideal = cycle.planned.len(),
                         matched = p.matched_exact + p.matched_tolerance,
+                        mem_mb,
                         "heartbeat"
                     );
                 }
