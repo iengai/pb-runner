@@ -2,6 +2,38 @@
 
 Newest entry first. Each entry: what changed, what was verified, next action.
 
+## 2026-12-02 -- CloudWatch log volume: idle cycles roll up
+
+**Why.** The AWS bill review found the v8 Rust task group
+(`/ecs/scalable-cluster-dev/passivbot-v8-rs`) writing ~565 MB/day, 17 GB in
+November. A 24 h Logs Insights breakdown: `no ideal orders this cycle` 67% of
+bytes (same payload every cycle for any bot with nothing to do), `planned` 19%,
+`wave done` 13%, everything else < 1%; plus ANSI escapes on every field.
+Target: under the 5 GB/month free tier (~165 MB/day).
+
+**Changed (`crates/runner/src/main.rs`, new `cycle_log.rs`):**
+- `with_ansi(false)` on the subscriber.
+- `planned`: INFO only when the cycle had cancels, creates, deferrals, skips,
+  skipped symbols or engine warnings; otherwise DEBUG. Idle cycles roll into a
+  `heartbeat` INFO line every 60 s (cycles, active, ms_max, ms_mean, ideal,
+  matched), so liveness and loop timing stay readable.
+- `no ideal orders this cycle`: full WARN payload only when it differs from
+  the last one written, or every 10 min as a reminder; unchanged repeats are
+  DEBUG. `ideal orders resumed` (INFO, with the empty-cycle count) marks the
+  end of an idle stretch. The "idle cycle must be diagnosable from the log"
+  property is kept: the first and every changed payload are still written.
+- `wave done`: DEBUG when the plan was idle and every counter is zero.
+- Policy is pure over an injected clock (`CyclePolicy`), 2 unit tests.
+
+**Verified:** `cargo fmt --check`, `cargo clippy --workspace --all-targets
+-D warnings`, `cargo test --workspace` (122 + 19 + 2 + 2 passed). Not yet
+observed on a running task: no image was built or deployed (user-triggered).
+
+**Next action:** when the user says so, build/push the image through
+pbtb-rust's pipeline and roll one bot; after 24 h re-run the Logs Insights
+breakdown and confirm bytes/day. If `no ideal orders` still dominates, the
+payload itself (states, loss_gate_blocks) is the next thing to trim.
+
 ## 2026-10-10 -- abot on Rust vs paper2 on Python, 29 days on
 
 **Layout.** paper2 (`467146583`) is the last Python bot; abot, DollarDigger,

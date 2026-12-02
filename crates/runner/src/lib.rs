@@ -11,6 +11,7 @@ pub mod churn;
 pub mod config;
 #[cfg(feature = "engine-v8")]
 pub mod cooldown;
+pub mod cycle_log;
 #[cfg(feature = "engine-v8")]
 pub mod emas;
 #[cfg(feature = "engine-v8")]

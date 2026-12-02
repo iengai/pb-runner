@@ -92,7 +92,10 @@ fn positions_summary(input: &serde_json::Value) -> String {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // No ANSI: CloudWatch renders none of it and the escape codes added ~15
+    // bytes per field to every line.
     tracing_subscriber::fmt()
+        .with_ansi(false)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
@@ -304,6 +307,10 @@ async fn run_bot(
     exchange_config.set_markets(runner.markets().values());
     let mut markets_seen_ms = runner.markets_loaded_ms();
     let mut executor = Executor::new(client.clone(), post_only, exchange_config);
+    // Per-cycle log volume policy (crates/runner/src/cycle_log.rs): idle
+    // cycles roll up into a heartbeat, an unchanged idle payload is not
+    // repeated every cycle.
+    let mut cycle_log = pb_runner::cycle_log::CyclePolicy::new();
     loop {
         let t0 = std::time::Instant::now();
         let now = pb_runner::live::now_ms();
@@ -325,40 +332,102 @@ async fn run_bot(
         match planned {
             Ok(cycle) => {
                 let p = &cycle.plan;
-                tracing::info!(
-                    cycle = runner.cycles,
-                    ms = t0.elapsed().as_millis(),
-                    ideal = cycle.planned.len(),
-                    cancels = p.cancels.len(),
-                    creates = p.creates.len(),
-                    matched = p.matched_exact + p.matched_tolerance,
-                    deferred = p.deferred_by_barrier
-                        + p.deferred_recent
-                        + p.deferred_churn
-                        + p.deferred_capacity,
-                    skipped = p.skipped_market_snapshot + p.skipped_market_distance,
-                    skipped_symbols = cycle.skipped_symbols.len(),
-                    warnings = cycle.output.diagnostics.warnings.len(),
-                    "planned"
-                );
+                let deferred = p.deferred_by_barrier
+                    + p.deferred_recent
+                    + p.deferred_churn
+                    + p.deferred_capacity;
+                let skipped = p.skipped_market_snapshot + p.skipped_market_distance;
+                let warnings = cycle.output.diagnostics.warnings.len();
+                // A cycle that did nothing but match the resting orders is
+                // idle: it goes to DEBUG and into the heartbeat. Anything
+                // actionable keeps the per-cycle INFO line.
+                let active = !p.cancels.is_empty()
+                    || !p.creates.is_empty()
+                    || deferred > 0
+                    || skipped > 0
+                    || !cycle.skipped_symbols.is_empty()
+                    || warnings > 0;
+                let ms = t0.elapsed().as_millis();
+                macro_rules! planned_line {
+                    ($lvl:ident) => {
+                        tracing::$lvl!(
+                            cycle = runner.cycles,
+                            ms,
+                            ideal = cycle.planned.len(),
+                            cancels = p.cancels.len(),
+                            creates = p.creates.len(),
+                            matched = p.matched_exact + p.matched_tolerance,
+                            deferred,
+                            skipped,
+                            skipped_symbols = cycle.skipped_symbols.len(),
+                            warnings,
+                            "planned"
+                        )
+                    };
+                }
+                if active {
+                    planned_line!(info);
+                } else {
+                    planned_line!(debug);
+                }
+                if let Some(hb) = cycle_log.record_cycle(std::time::Instant::now(), ms, active) {
+                    tracing::info!(
+                        cycle = runner.cycles,
+                        cycles = hb.cycles,
+                        active = hb.active,
+                        ms_max = hb.ms_max,
+                        ms_mean = hb.ms_mean,
+                        ideal = cycle.planned.len(),
+                        matched = p.matched_exact + p.matched_tolerance,
+                        "heartbeat"
+                    );
+                }
                 // The count alone cannot be acted on: a bot that plans nothing
                 // looks identical to a bot with nothing to do. Name the engine's
                 // warnings and the per-symbol activity so an idle cycle is
                 // diagnosable from the log alone.
-                if !cycle.output.diagnostics.warnings.is_empty() {
+                if warnings > 0 {
                     tracing::warn!(
                         warnings = ?cycle.output.diagnostics.warnings,
                         "engine warnings"
                     );
                 }
                 if cycle.planned.is_empty() {
-                    tracing::warn!(
-                        balance = ?cycle.input.get("balance"),
-                        balance_raw = ?cycle.input.get("balance_raw"),
-                        positions = %positions_summary(&cycle.input),
-                        states = ?cycle.output.diagnostics.symbol_states,
-                        loss_gate_blocks = ?cycle.output.diagnostics.loss_gate_blocks,
-                        "no ideal orders this cycle"
+                    // The payload is only written when it differs from the
+                    // last one written (or every IDLE_PAYLOAD_REMINDER): the
+                    // same line every second for a bot with nothing to do was
+                    // two thirds of the task group's CloudWatch bytes.
+                    let balance = cycle.input.get("balance");
+                    let balance_raw = cycle.input.get("balance_raw");
+                    let positions = positions_summary(&cycle.input);
+                    let states = &cycle.output.diagnostics.symbol_states;
+                    let loss_gate_blocks = &cycle.output.diagnostics.loss_gate_blocks;
+                    let payload = format!(
+                        "{balance:?}|{balance_raw:?}|{positions}|{states:?}|{loss_gate_blocks:?}"
+                    );
+                    match cycle_log.no_ideal_orders(std::time::Instant::now(), payload) {
+                        pb_runner::cycle_log::IdleVerdict::Full => tracing::warn!(
+                            cycle = runner.cycles,
+                            ?balance,
+                            ?balance_raw,
+                            %positions,
+                            ?states,
+                            ?loss_gate_blocks,
+                            "no ideal orders this cycle"
+                        ),
+                        pb_runner::cycle_log::IdleVerdict::Suppressed => {
+                            tracing::debug!(
+                                cycle = runner.cycles,
+                                "no ideal orders this cycle (unchanged)"
+                            )
+                        }
+                    }
+                } else if let Some(empty_cycles) = cycle_log.ideal_orders_resumed() {
+                    tracing::info!(
+                        cycle = runner.cycles,
+                        empty_cycles,
+                        ideal = cycle.planned.len(),
+                        "ideal orders resumed"
                     );
                 }
                 // A count of deferrals is not diagnosable: it says the plan
@@ -382,14 +451,32 @@ async fn run_bot(
                     match executor.execute(p, now).await {
                         Ok(r) => {
                             runner.note_write_failures(&r.write_failures, now);
-                            tracing::info!(
-                                cancels_ok = r.cancels_ok,
-                                creates_ok = r.creates_ok,
-                                failures = r.failures,
-                                skipped_dirty = r.skipped_dirty,
-                                skipped_pending_config = r.skipped_pending_config,
-                                "wave done"
-                            )
+                            // An all-zero wave says nothing the heartbeat
+                            // does not; it stays at DEBUG.
+                            macro_rules! wave_line {
+                                ($lvl:ident) => {
+                                    tracing::$lvl!(
+                                        cycle = runner.cycles,
+                                        cancels_ok = r.cancels_ok,
+                                        creates_ok = r.creates_ok,
+                                        failures = r.failures,
+                                        skipped_dirty = r.skipped_dirty,
+                                        skipped_pending_config = r.skipped_pending_config,
+                                        "wave done"
+                                    )
+                                };
+                            }
+                            if active
+                                || r.cancels_ok != 0
+                                || r.creates_ok != 0
+                                || r.failures != 0
+                                || r.skipped_dirty != 0
+                                || r.skipped_pending_config != 0
+                            {
+                                wave_line!(info);
+                            } else {
+                                wave_line!(debug);
+                            }
                         }
                         Err(e) => {
                             tracing::error!(error = %e, "restart requested");
