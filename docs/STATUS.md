@@ -23,7 +23,16 @@ Target: under the 5 GB/month free tier (~165 MB/day).
   end of an idle stretch. The "idle cycle must be diagnosable from the log"
   property is kept: the first and every changed payload are still written.
 - `wave done`: DEBUG when the plan was idle and every counter is zero.
-- Policy is pure over an injected clock (`CyclePolicy`), 2 unit tests.
+- Policy is pure over an injected clock (`CyclePolicy`), 3 unit tests.
+- **Follow-up the same day (review from the billing session):** the first cut
+  compared the whole rendered payload, and on live data (stream f36a86e3,
+  06:21 UTC: six consecutive lines, same balance/positions/states) it never
+  suppressed anything because `balance_raw` (unrealised PnL) and
+  `effective_min_cost` move with the price every cycle. The key (`idle_key`)
+  now holds only state-like fields: `balance`, per-symbol
+  tradable/long/short size@price, `symbol_states`, `loss_gate_blocks`. The
+  WARN line still prints every field. Regression test: a `balance_raw` or
+  `min_cost`-only change is `Suppressed`, a position change is `Full`.
 
 **Verified:** `cargo fmt --check`, `cargo clippy --workspace --all-targets
 -D warnings`, `cargo test --workspace` (122 + 19 + 2 + 2 passed). Not yet

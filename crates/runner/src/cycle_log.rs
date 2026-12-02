@@ -12,11 +12,111 @@
 //! - liveness and loop timing must stay readable, so idle cycles roll up into
 //!   a periodic heartbeat carrying the cycle count and the max/mean cycle time.
 //!
+//! The `no ideal orders` de-duplication key ([`idle_key`]) deliberately leaves
+//! out the fields that follow the mark price every cycle (`balance_raw`, which
+//! carries unrealised PnL, and `effective_min_cost`): with them in, six
+//! consecutive lines on 2026-12-02 (stream f36a86e3, 06:21 UTC) all differed
+//! in the 4th decimal of `balance_raw` alone and nothing was ever suppressed.
+//! The WARN line that is written still carries every field.
+//!
 //! Cycles that did anything (cancel, create, defer, skip, warn, fail) are
 //! logged at INFO exactly as before. The policy is pure over an injected
 //! clock so it is unit-testable; `main.rs` owns the `tracing` calls.
 
+use std::fmt::Debug;
 use std::time::{Duration, Instant};
+
+/// One symbol of the engine input that carries a position or is untradable:
+/// the two states that turn an idle cycle from "nothing to do" into a fault
+/// worth looking at. Symbols that are tradable and flat are not listed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PositionRow {
+    pub idx: f64,
+    pub tradable: bool,
+    /// Follows the price every cycle: shown, never compared.
+    pub min_cost: f64,
+    pub long_size: f64,
+    pub long_price: f64,
+    pub short_size: f64,
+    pub short_price: f64,
+}
+
+pub fn position_rows(input: &serde_json::Value) -> Vec<PositionRow> {
+    let f = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
+    let mut out = Vec::new();
+    for s in input
+        .get("symbols")
+        .and_then(|s| s.as_array())
+        .unwrap_or(&Vec::new())
+    {
+        let tradable = s.get("tradable").and_then(|t| t.as_bool()).unwrap_or(true);
+        let side = |k: &str| {
+            s.get(k)
+                .and_then(|x| x.get("position"))
+                .map(|p| (f(p, "size"), f(p, "price")))
+                .unwrap_or((0.0, 0.0))
+        };
+        let (long_size, long_price) = side("long");
+        let (short_size, short_price) = side("short");
+        if tradable && long_size == 0.0 && short_size == 0.0 {
+            continue;
+        }
+        out.push(PositionRow {
+            idx: f(s, "symbol_idx"),
+            tradable,
+            min_cost: f(s, "effective_min_cost"),
+            long_size,
+            long_price,
+            short_size,
+            short_price,
+        });
+    }
+    out
+}
+
+/// `idx:tradable:min_cost:long_size@price/short_size@price` per row, for the
+/// log line. `none` when every symbol is tradable and flat.
+pub fn positions_summary(rows: &[PositionRow]) -> String {
+    if rows.is_empty() {
+        return "none".to_string();
+    }
+    rows.iter()
+        .map(|r| {
+            format!(
+                "{}:tradable={}:min_cost={}:long={}@{}:short={}@{}",
+                r.idx,
+                r.tradable,
+                r.min_cost,
+                r.long_size,
+                r.long_price,
+                r.short_size,
+                r.short_price
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// De-duplication key for `no ideal orders this cycle`: `balance` (the wallet
+/// balance, not `balance_raw`), each row without `min_cost`, the engine's
+/// per-symbol states and loss-gate blocks. Two cycles with the same key are
+/// the same situation as far as the log needs to tell them apart.
+pub fn idle_key<S: Debug, L: Debug>(
+    balance: Option<&serde_json::Value>,
+    rows: &[PositionRow],
+    states: &S,
+    loss_gate_blocks: &L,
+) -> String {
+    let mut key = format!("{balance:?}|");
+    for r in rows {
+        key.push_str(&format!(
+            "{}:{}:{}@{}/{}@{};",
+            r.idx, r.tradable, r.long_size, r.long_price, r.short_size, r.short_price
+        ));
+    }
+    key.push_str(&format!("|{states:?}|{loss_gate_blocks:?}"));
+    key
+}
 
 /// Idle cycles roll up into one heartbeat line per this interval.
 pub const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(60);
@@ -217,5 +317,51 @@ mod tests {
         assert_eq!(p.ideal_orders_resumed(), Some(5));
         assert_eq!(p.ideal_orders_resumed(), None);
         assert_eq!(p.no_ideal_orders(start, b), IdleVerdict::Full);
+    }
+
+    fn input(balance_raw: f64, min_cost: f64, long_size: f64) -> serde_json::Value {
+        serde_json::json!({
+            "balance": 336.29626183,
+            "balance_raw": balance_raw,
+            "symbols": [
+                {"symbol_idx": 3, "tradable": true, "effective_min_cost": min_cost,
+                 "long": {"position": {"size": long_size, "price": 1.339}},
+                 "short": {"position": {"size": 0.0, "price": 0.0}}},
+                {"symbol_idx": 7, "tradable": true, "effective_min_cost": 5.0,
+                 "long": {"position": {"size": 0.0, "price": 0.0}},
+                 "short": {"position": {"size": 0.0, "price": 0.0}}}
+            ]
+        })
+    }
+
+    fn key(v: &serde_json::Value) -> String {
+        idle_key(v.get("balance"), &position_rows(v), &"states", &"blocks")
+    }
+
+    #[test]
+    fn price_following_fields_do_not_break_idle_dedup() {
+        // The 2026-12-02 stream: balance_raw and min_cost move with the price
+        // every cycle while nothing about the situation changed.
+        let a = input(335.65385021, 0.1477, 80.3);
+        let b = input(335.65183382, 0.1478, 80.3);
+        assert_eq!(key(&a), key(&b));
+        let mut p = CyclePolicy::new();
+        let t = t0();
+        assert_eq!(p.no_ideal_orders(t, key(&a)), IdleVerdict::Full);
+        assert_eq!(
+            p.no_ideal_orders(t + Duration::from_secs(1), key(&b)),
+            IdleVerdict::Suppressed
+        );
+        // The displayed summary still carries min_cost, and a position change
+        // is a different situation.
+        assert!(positions_summary(&position_rows(&b)).contains("min_cost=0.1478"));
+        let c = input(335.65183382, 0.1478, 81.7);
+        assert_eq!(
+            p.no_ideal_orders(t + Duration::from_secs(2), key(&c)),
+            IdleVerdict::Full
+        );
+        // Flat tradable symbols are not part of the key or the summary.
+        assert_eq!(position_rows(&b).len(), 1);
+        assert_eq!(positions_summary(&[]), "none");
     }
 }

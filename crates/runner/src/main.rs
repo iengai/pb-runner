@@ -54,41 +54,7 @@ struct Args {
     api_keys: PathBuf,
 }
 
-/// `idx:tradable:min_cost:long_size@price/short_size@price` per symbol that
-/// carries a position or is untradable — the two states that turn an idle
-/// cycle from "nothing to do" into a fault worth looking at.
-fn positions_summary(input: &serde_json::Value) -> String {
-    let f = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let mut out = Vec::new();
-    for s in input
-        .get("symbols")
-        .and_then(|s| s.as_array())
-        .unwrap_or(&Vec::new())
-    {
-        let tradable = s.get("tradable").and_then(|t| t.as_bool()).unwrap_or(true);
-        let side = |k: &str| {
-            s.get(k)
-                .and_then(|x| x.get("position"))
-                .map(|p| (f(p, "size"), f(p, "price")))
-                .unwrap_or((0.0, 0.0))
-        };
-        let (ls, lp) = side("long");
-        let (ss, sp) = side("short");
-        if tradable && ls == 0.0 && ss == 0.0 {
-            continue;
-        }
-        out.push(format!(
-            "{}:tradable={tradable}:min_cost={}:long={ls}@{lp}:short={ss}@{sp}",
-            f(s, "symbol_idx"),
-            f(s, "effective_min_cost"),
-        ));
-    }
-    if out.is_empty() {
-        "none".to_string()
-    } else {
-        out.join(" ")
-    }
-}
+use pb_runner::cycle_log::{idle_key, position_rows, positions_summary};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -397,15 +363,22 @@ async fn run_bot(
                     // last one written (or every IDLE_PAYLOAD_REMINDER): the
                     // same line every second for a bot with nothing to do was
                     // two thirds of the task group's CloudWatch bytes.
+                    //
+                    // The de-duplication key holds only state-like fields:
+                    // `balance_raw` (carries unrealised PnL) and
+                    // `effective_min_cost` follow the price and differ every
+                    // cycle, so comparing the full line never suppressed
+                    // anything (seen 2026-12-02: six consecutive lines, same
+                    // balance/positions/states, balance_raw differing in the
+                    // 4th decimal). The WARN line itself still carries them.
                     let balance = cycle.input.get("balance");
                     let balance_raw = cycle.input.get("balance_raw");
-                    let positions = positions_summary(&cycle.input);
+                    let rows = position_rows(&cycle.input);
+                    let positions = positions_summary(&rows);
                     let states = &cycle.output.diagnostics.symbol_states;
                     let loss_gate_blocks = &cycle.output.diagnostics.loss_gate_blocks;
-                    let payload = format!(
-                        "{balance:?}|{balance_raw:?}|{positions}|{states:?}|{loss_gate_blocks:?}"
-                    );
-                    match cycle_log.no_ideal_orders(std::time::Instant::now(), payload) {
+                    let key = idle_key(balance, &rows, states, loss_gate_blocks);
+                    match cycle_log.no_ideal_orders(std::time::Instant::now(), key) {
                         pb_runner::cycle_log::IdleVerdict::Full => tracing::warn!(
                             cycle = runner.cycles,
                             ?balance,
