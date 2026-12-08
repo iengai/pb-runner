@@ -1,3 +1,8 @@
+> **Moved.** pb-runner now lives in [iengai/pbtb-rust](https://github.com/iengai/pbtb-rust) under
+> [`runner/`](https://github.com/iengai/pbtb-rust/tree/main/runner), with this repository's full
+> history (same commit SHAs). Images are built there by the `runner-image` workflow. This
+> repository is archived and read-only; open issues and pull requests in pbtb-rust.
+
 # pb-runner
 
 A Rust live runner ("shell") for passivbot strategies on Bybit USDT-linear
