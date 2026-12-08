@@ -8,6 +8,9 @@ un-ignored and committed:
 - `synthetic_v8/` - produced by passivbot's own orchestrator tests through
   `tools/pb_recorder_plugin.py` (RECORDER.md section C); `MANIFEST.json`
   names the passivbot commit and extension fingerprint.
+- `synthetic_v9/` - the same, from passivbot v9.0.0's tests (every test file
+  that calls `compute_ideal_orders_json`), checked with
+  `--features engine-v9` (D27).
 - `fake_v8/<name>/` - produced by passivbot's fake exchange replaying real
   Bybit 1m candles (RECORDER.md section A) with the *public* configs in
   `tests/fixtures/configs/fake_v8/` (D10), subsampled by

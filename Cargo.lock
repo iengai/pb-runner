@@ -1852,12 +1852,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "passivbot_rust"
+version = "0.1.0"
+source = "git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v9.0.0#7d6f664f40e9f668e6648f9fa2a3fe394d57e788"
+dependencies = [
+ "log",
+ "ndarray",
+ "num_enum",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "strum",
+ "strum_macros",
+]
+
+[[package]]
 name = "pb-diffcheck"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "passivbot_rust",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v8.1.0)",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v9.0.0)",
  "pb-snapshot",
  "serde_json",
 ]
@@ -1889,7 +1905,7 @@ dependencies = [
  "aws-config",
  "aws-sdk-s3",
  "clap",
- "passivbot_rust",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v8.1.0)",
  "pb-exchange-bybit",
  "pb-snapshot",
  "serde",

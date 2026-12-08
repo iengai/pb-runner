@@ -1194,3 +1194,51 @@ fixes -- and the pin turned every fix into an infrastructure change.
    parity test pins that we send the header; nothing can pin what Bybit does
    with it. If sub-5-USDT entries start failing again on an account that was
    working, this is the first thing to re-measure, and the probe is the tool.
+
+## D27 (2026-12-08) Line 9 (v9.0.0) is added beside line 8 for the trailing-martingale bots; grid bots stay on line 8
+
+Facts:
+
+- Upstream v9.0.0 (2026-12-05, commit `ce9c2e4e1`) removed
+  `trailing_grid_v7`; `migrate-config-v9` refuses it. The grid bots cannot
+  move to v9, the TM (`trailing_martingale`) bots can. The owner decided
+  (2026-12-08): what v9 does not support stays on the current line; the TM
+  bots move from `8rs` straight to a v9 pb-runner (no detour through the
+  Python v9 image).
+- v9 moved into the engine crate much of what line 8 had to port from
+  Python: the HSL replay and evaluation (`hsl_v9_live.rs`,
+  `hsl_v9_continuity.rs`), the realized-loss memory and unstuck allowance
+  (`realized_memory_v9`, `calc_auto_unstuck_allowance_v9`), the adaptive
+  entry cooldown (inside `compute_ideal_orders`), RMS directionality and
+  coin-age admission. Line 9 calls these instead of porting Python.
+- The rlib branch `pb-runner/rlib-v9.0.0` (`iengai/passivbot` commit
+  `7d6f664`) is the v8.1.0 plumbing (e808cfd) redone for v9, plus one new
+  kind of change: `HslV9Replay`, `HslCandleSource` and `HslPriceGrid` had
+  their pure methods inside `#[pymethods]`; they move to a plain impl and
+  the gated `#[pymethods]` impl wraps them under the same Python names.
+  `cargo test --no-default-features` 471 passed; the default build and
+  `maturin develop --release` still build.
+- `serde_json`: v9.0.0's `Cargo.lock` has 1.0.154, line 8's pin is 1.0.151,
+  and one workspace has one lock. The source diff 1.0.151..1.0.154 changes
+  no float parsing or printing: `-0` handling under `arbitrary_precision`
+  (never enabled), `as_f32` finiteness, `preserve_order` hashing, UTF-8
+  error positions. v9 also enables `raw_value`, which adds a type and
+  changes no parsing.
+
+Decision:
+
+1. Line 9 is a second renamed dependency, `passivbot_rust_v9`
+   (`package = "passivbot_rust"`, branch `pb-runner/rlib-v9.0.0`). A binary
+   compiles exactly one line (D6): `engine-v9` features are exclusive with
+   `engine` / `engine-v8`, and code reaches the crate as `passivbot_rust`
+   through `extern crate passivbot_rust_v9 as passivbot_rust`.
+2. Both lines share `serde_json` 1.0.151 (the D8 rule now reads "the pin is
+   checked against every line's tag"). Evidence: line-9 diffcheck below is
+   byte-identical against recordings made by the 1.0.154 wheel.
+3. Fixtures `tests/fixtures/recordings/synthetic_v9` (346 unique calls)
+   come from every v9 test file that calls `compute_ideal_orders_json`,
+   recorded with the wheel built from the rlib branch (default features).
+   `diffcheck --features engine-v9`: 346 ok, 0 failed.
+4. Deployment shape: image tag `v900` (moving, like `v810`), pbtb-rust
+   engine key `9rs`. Line 8 (`v810`, `8rs`) keeps running the grid bots
+   and only takes maintenance fixes.

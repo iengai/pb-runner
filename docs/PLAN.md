@@ -166,6 +166,34 @@ v7 fake exchange (`src/exchanges/fake.py` exists at the tag) and a
 `synthetic_v7` set from the v7 orchestrator tests, then P4 with the
 `engine-v7` feature gating the line-specific snapshot/reconcile code.
 
+## L9 — Line 9 (v9.0.0, TM bots; D27)
+
+Assessment (2026-12-08): https://claude.ai/artifact/5gLHbopKxYqvRzdWiLn3pT
+Scope is the runner layer only; the strategy is the engine crate (D2).
+
+- [x] **L9.0 engine as a library.** (2026-12-08) Branch
+      `pb-runner/rlib-v9.0.0` (`7d6f664`); workspace dependency
+      `passivbot_rust_v9`; `pb-diffcheck --features engine-v9`.
+      Acceptance: `diffcheck --features engine-v9 --dir
+      tests/fixtures/recordings/synthetic_v9` 346 ok, 0 failed; line 8
+      diffcheck on `synthetic_v8` and every `fake_v8` set unchanged.
+- [ ] **L9.1 config and snapshot.** v9 `bot_params` (nested canonical
+      schema; accept only `clean-config` output), `OrchestratorInput` v9
+      fields, bias-corrected log-range EMAs + signed RMS directionality,
+      market filter (per-side universe, coin age via the engine,
+      `always_include`, no `volume_drop`). Fake-exchange recordings
+      `fake_v9/tm*` + snapcheck/plancheck identical.
+- [ ] **L9.2 HSL and realized-loss memory.** Feed the engine's
+      `HslV9Replay` / `hsl_v9_evaluate`, `realized_memory_v9`; only the HSL
+      scope the tuned TM configs use, the others refused at start.
+- [ ] **L9.3 execution delta.** Read the v8.1.0..v9.0.0 diff of
+      `live/reconciler.py` and `live/executor.py`; port behaviour changes;
+      `pb-mockrun` end to end.
+- [ ] **L9.4 image and control plane.** `v900` image in the build matrix;
+      pbtb-rust `9rs` task definition; strip the `pbtb` block before launch.
+- [ ] **L9.5 shadow and switch.** Dry-run shadow beside a TM bot with its
+      final v9 config, then move the TM bots one by one.
+
 ## Upgrade procedure (engine tag bump)
 
 1. New branch `pb-runner/rlib-<newtag>` in the fork; rebase the rlib plumbing.

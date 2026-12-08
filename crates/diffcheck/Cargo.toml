@@ -12,10 +12,13 @@ path = "src/main.rs"
 [features]
 # Replays recordings through the pinned engine (docs/PLAN.md P1.2).
 engine = ["dep:passivbot_rust"]
+# Same replay against the line-9 engine (v9.0.0). Exclusive with `engine`.
+engine-v9 = ["dep:passivbot_rust_v9"]
 
 [dependencies]
 pb-snapshot = { path = "../snapshot" }
 passivbot_rust = { workspace = true, optional = true }
+passivbot_rust_v9 = { workspace = true, optional = true }
 serde_json.workspace = true
 anyhow.workspace = true
 clap.workspace = true

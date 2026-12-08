@@ -2,6 +2,27 @@
 
 Newest entry first. Each entry: what changed, what was verified, next action.
 
+## 2026-12-08 -- line 9 (v9.0.0) started: engine linked, diffcheck green
+
+**Why.** Upstream v9.0.0 dropped `trailing_grid_v7`. The owner decided the
+TM bots move from `8rs` straight to a v9 pb-runner; grid bots stay on line
+8 (D27). Assessment: https://claude.ai/artifact/5gLHbopKxYqvRzdWiLn3pT
+
+**Changed.** `iengai/passivbot` branch `pb-runner/rlib-v9.0.0` (`7d6f664`,
+build plumbing only). Workspace dependency `passivbot_rust_v9`;
+`pb-diffcheck` feature `engine-v9`; fixtures `synthetic_v9` (346 calls from
+v9's own tests, wheel built from the rlib branch). PLAN section L9.
+
+**Verified.** rlib branch: `cargo test --no-default-features` 471 passed,
+default build and `maturin develop --release` build. pb-runner:
+`diffcheck --features engine-v9` on `synthetic_v9` 346/346; line 8
+diffcheck on `synthetic_v8` and all `fake_v8` sets unchanged; fmt, clippy
+`-D warnings` (workspace, and diffcheck with `engine-v9`), `cargo test
+--workspace` (128+19+2). Cargo.lock keeps `serde_json` 1.0.151 (D27).
+
+**Next.** L9.1: v9 `bot_params` and snapshot builder, then `fake_v9` TM
+recordings for snapcheck.
+
 ## 2026-12-02 -- `v810` rolled to 92c3037 (log volume + `mem_mb`), verified live
 
 **Rolled.** image-build run 46901626476 built 92c3037 and moved `v810`

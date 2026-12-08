@@ -1,0 +1,12 @@
+{
+  "producer": "pytest + pb_recorder_plugin (passivbot's own orchestrator tests)",
+  "passivbot_commit": "7d6f664f40e9f668e6648f9fa2a3fe394d57e788",
+  "passivbot_describe": "v9.0.0-1-g7d6f664",
+  "extension_path": "/home/user/venv9/lib/python3.12/site-packages/passivbot_rust/__init__.py",
+  "runtime_build_info": {
+    "crate_version": "0.1.0",
+    "source_fingerprint": "48271dc45b18554623f65672073b5eb7385c20cf1e4da41711a256e1643f4ca8"
+  },
+  "python": "3.12.3",
+  "recorded_utc": "2026-12-08T15:09:42Z"
+}

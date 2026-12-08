@@ -9,8 +9,14 @@
 //!
 //! Exit code 0 only if every recording matches exactly.
 //!
-//! Without the `engine` feature it only validates the recordings (useful to
-//! check the recorder patch before P1.1 lands).
+//! Without an engine feature it only validates the recordings (useful to
+//! check the recorder patch before P1.1 lands). `engine` replays through the
+//! line-8 engine, `engine-v9` through the line-9 one; they are exclusive.
+
+#[cfg(all(feature = "engine", feature = "engine-v9"))]
+compile_error!("features `engine` and `engine-v9` are exclusive: one engine line per binary (D6)");
+#[cfg(feature = "engine-v9")]
+extern crate passivbot_rust_v9 as passivbot_rust;
 
 use anyhow::Result;
 use clap::Parser;
@@ -74,7 +80,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(feature = "engine"))]
+#[cfg(not(any(feature = "engine", feature = "engine-v9")))]
 fn replay(rec: &pb_snapshot::RecordedCall) -> Result<()> {
     // Validation-only mode: the pair must exist and look like an orchestrator call.
     anyhow::ensure!(rec.input.get("global").is_some(), "input lacks `global`");
@@ -83,7 +89,7 @@ fn replay(rec: &pb_snapshot::RecordedCall) -> Result<()> {
     Ok(())
 }
 
-#[cfg(feature = "engine")]
+#[cfg(any(feature = "engine", feature = "engine-v9"))]
 fn replay(rec: &pb_snapshot::RecordedCall) -> Result<()> {
     use passivbot_rust::orchestrator::{compute_ideal_orders, OrchestratorInput};
 
@@ -125,7 +131,7 @@ fn replay(rec: &pb_snapshot::RecordedCall) -> Result<()> {
 }
 
 /// First differing byte of two strings with some context on each side.
-#[cfg(feature = "engine")]
+#[cfg(any(feature = "engine", feature = "engine-v9"))]
 fn text_diff_excerpt(a: &str, b: &str) -> String {
     let i = a
         .bytes()
@@ -152,7 +158,7 @@ fn text_diff_excerpt(a: &str, b: &str) -> String {
 
 /// Exact, positional comparison of two order lists. Categorical fields must be
 /// identical JSON values; `qty` and `price` must be bitwise-equal f64s.
-#[cfg(feature = "engine")]
+#[cfg(any(feature = "engine", feature = "engine-v9"))]
 fn compare_orders(
     recorded: Option<&Vec<serde_json::Value>>,
     produced: Option<&Vec<serde_json::Value>>,
@@ -204,7 +210,7 @@ fn compare_orders(
 /// Path of the first difference between two JSON documents, if any.
 /// Numbers compare bitwise (recorded JSON was produced by the same serde
 /// serializer, so any textual difference is a real difference).
-#[cfg(feature = "engine")]
+#[cfg(any(feature = "engine", feature = "engine-v9"))]
 fn first_json_diff(path: &str, a: &serde_json::Value, b: &serde_json::Value) -> Option<String> {
     use serde_json::Value;
     match (a, b) {
