@@ -172,7 +172,7 @@ Assessment (2026-12-08): https://claude.ai/artifact/5gLHbopKxYqvRzdWiLn3pT
 Scope is the runner layer only; the strategy is the engine crate (D2).
 
 - [x] **L9.0 engine as a library.** (2026-12-08) Branch
-      `pb-runner/rlib-v9.0.0` (pinned at `58b5cba`); workspace dependency
+      `pb-runner/rlib-v9.0.0` (pinned at `5003500`); workspace dependency
       `passivbot_rust_v9`; `pb-diffcheck --features engine-v9`.
       Acceptance: `diffcheck --features engine-v9 --dir
       tests/fixtures/recordings/synthetic_v9` 279 ok, 0 failed; line 8
@@ -201,7 +201,9 @@ Scope is the runner layer only; the strategy is the engine crate (D2).
 3. Diff `OrchestratorInput`/`OrchestratorOutput` and PORT_INVENTORY section 2 between tags; port the delta in the snapshot builder; P4.2 acceptance must pass again.
 4. Shadow run (P5.2) for at least 3 days.
 5. Check `serde_json` version/features against the new tag's
-   `passivbot-rust/Cargo.lock` (D8); re-pin with
-   `cargo update -p serde_json --precise <ver>` if it moved.
+   `passivbot-rust/Cargo.lock` (D8). The workspace has one `serde_json` for
+   every line (D27): if the tag's version differs, diff the two versions'
+   sources for float parsing/printing changes and record the result; do
+   not re-pin, which would move every other line too.
 6. Bump version `0.x.y+pb<newtag>`, new image tag, DECISIONS entry.
 Skipping any step is a decision to record, not an oversight.

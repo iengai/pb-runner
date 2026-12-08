@@ -52,7 +52,7 @@ env:
   ECR_REPO: pb-runner
   ENGINE: engine-v8
   # The passivbot version line this image serves (Cargo.toml pins
-  # passivbot_rust to branch pb-runner/rlib-v8.1.0). A new line gets its own
+  # passivbot_rust to commit e808cfd on branch pb-runner/rlib-v8.1.0). A new line gets its own
   # tag here and its own engine entry in the pbtb-rust tfvars; within a line
   # the tag just moves.
   LINE_TAG: v810

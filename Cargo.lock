@@ -1839,7 +1839,7 @@ dependencies = [
 [[package]]
 name = "passivbot_rust"
 version = "0.1.0"
-source = "git+https://github.com/iengai/passivbot.git?rev=58b5cba9405dc0b7b7fd9e2a28574a19e0729738#58b5cba9405dc0b7b7fd9e2a28574a19e0729738"
+source = "git+https://github.com/iengai/passivbot.git?rev=5003500efc0a88c2bb2bef259cde0bc5cc7feeb5#5003500efc0a88c2bb2bef259cde0bc5cc7feeb5"
 dependencies = [
  "log",
  "ndarray",
@@ -1872,7 +1872,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=58b5cba9405dc0b7b7fd9e2a28574a19e0729738)",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=5003500efc0a88c2bb2bef259cde0bc5cc7feeb5)",
  "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=e808cfd33fcd2bc086619cd56131744549161826)",
  "pb-snapshot",
  "serde_json",

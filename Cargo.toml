@@ -17,7 +17,7 @@ rust-version = "1.94"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"  # keep Cargo.lock at the pinned tag's passivbot-rust/Cargo.lock version; never enable float_roundtrip (D8)
+serde_json = "1"  # one version for every engine line, pinned in Cargo.lock (D8, D27); never enable float_roundtrip
 anyhow = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal"] }
@@ -45,7 +45,7 @@ passivbot_rust = { git = "https://github.com/iengai/passivbot.git", rev = "e808c
 # binary compiles exactly one line (D6). Shares this workspace's serde_json
 # pin with line 8 (D27). Both lines are pinned by commit; the comment names
 # the fork branch the commit lives on.
-passivbot_rust_v9 = { package = "passivbot_rust", git = "https://github.com/iengai/passivbot.git", rev = "58b5cba9405dc0b7b7fd9e2a28574a19e0729738", default-features = false }  # branch pb-runner/rlib-v9.0.0
+passivbot_rust_v9 = { package = "passivbot_rust", git = "https://github.com/iengai/passivbot.git", rev = "5003500efc0a88c2bb2bef259cde0bc5cc7feeb5", default-features = false }  # branch pb-runner/rlib-v9.0.0
 #
 # ccxt official Rust port (transpiled, preview). Pin a COMMIT, not a branch:
 # the rust/ tree receives automated regeneration commits daily.

@@ -1,17 +1,16 @@
 {
   "producer": "pytest + pb_recorder_plugin (passivbot's own orchestrator tests)",
-  "passivbot_commit": "58b5cba9405dc0b7b7fd9e2a28574a19e0729738",
-  "passivbot_describe": "v9.0.0-3-g58b5cba",
+  "passivbot_commit": "5003500efc0a88c2bb2bef259cde0bc5cc7feeb5",
+  "passivbot_describe": "v9.0.0-4-g5003500",
   "extension_path": "/home/user/venv9/lib/python3.12/site-packages/passivbot_rust/__init__.py",
   "runtime_build_info": {
     "crate_version": "0.1.0",
-    "source_fingerprint": "52b2dff9077e3273b5fe39c5eefd616efe67b2f74c79c1602cb511d7c6f783f5"
+    "source_fingerprint": "ec053bef1d7a9d632bdc24bbe6491a966edbb9bd4da92e625e176087e27e6446"
   },
   "python": "3.12.3",
-  "recorded_utc": "2026-12-08T15:32:17Z",
+  "recorded_utc": "2026-12-08T15:47:09Z",
   "calls_recorded": 346,
   "discarded_raised": 147,
   "unique_inputs_kept": 279,
-  "duplicates_dropped": 67,
-  "note": "recorded from a working tree whose passivbot-rust sources equal commit 58b5cba (same source_fingerprint as a clean checkout)"
+  "duplicates_dropped": 66
 }

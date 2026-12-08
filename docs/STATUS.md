@@ -8,13 +8,13 @@ Newest entry first. Each entry: what changed, what was verified, next action.
 TM bots move from `8rs` straight to a v9 pb-runner; grid bots stay on line
 8 (D27). Assessment: https://claude.ai/artifact/5gLHbopKxYqvRzdWiLn3pT
 
-**Changed.** `iengai/passivbot` branch `pb-runner/rlib-v9.0.0` (pinned at `58b5cba`,
+**Changed.** `iengai/passivbot` branch `pb-runner/rlib-v9.0.0` (pinned at `5003500`,
 build plumbing only). Workspace dependency `passivbot_rust_v9`;
 `pb-diffcheck` feature `engine-v9`; fixtures `synthetic_v9` (279 unique inputs
 from v9's own tests, wheel built from the rlib branch). PLAN section L9.
 
-**Verified.** rlib branch: `cargo test --no-default-features` 474 passed,
-default build and `maturin develop --release` build, the 27 upstream test
+**Verified.** rlib branch: `cargo test --no-default-features` 474 passed
+(481 with `--features python`), pure-Rust and default build and `maturin develop --release` build, the 35 upstream test
 files that call the bindings pass. pb-runner:
 `diffcheck --features engine-v9` on `synthetic_v9` 279/279 (with the engine's input checks); line 8
 diffcheck on `synthetic_v8` and all `fake_v8` sets unchanged; fmt, clippy

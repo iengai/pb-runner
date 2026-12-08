@@ -1213,7 +1213,7 @@ Facts:
   directionality and coin-age admission. Line 9 calls these instead of
   porting Python.
 - The rlib branch `pb-runner/rlib-v9.0.0` (`iengai/passivbot`, pinned at
-  `58b5cba`) is build plumbing only, three commits on `v9.0.0`:
+  `5003500`) is build plumbing only, four commits on `v9.0.0`:
   1. `7d6f664`: the v8.1.0 plumbing (e808cfd) redone for v9 (optional
      pyo3/numpy behind `python`, `rlib` crate-type, Python-only items
      gated).
@@ -1226,9 +1226,16 @@ Facts:
      evaluate_grids_json}`, `HslCandleSource::project_native`,
      `close_risk::{project_close_reservation, loss_gate_headroom}`,
      `risk::calc_unstucking_close`; `hsl_decay::allowance_for` already was.
-  Verified: `cargo test --no-default-features` 474 passed; the default
-  build has no warnings; `maturin develop --release` builds and the 27
-  upstream test files that call these bindings pass.
+     `73e0f11` alone does not build (the module file came in `58b5cba`).
+  3. `5003500`: `utils::order_price_gap_fraction` for
+     `calc_order_price_gap_fraction` (live order caps); redundant inner
+     gates dropped; `dead_code` allowed in the pure-Rust build, where code
+     only the bindings and the backtester use is dead.
+  Verified at `5003500`: `cargo test --no-default-features` 474 passed and
+  `--no-default-features --features python` 481 (the 7 extra are binding
+  tests in `python.rs`); both the pure-Rust and the default build have no
+  warnings; `maturin develop --release` builds and the 35 upstream test
+  files that call the live-used bindings pass.
 - `serde_json`: v9.0.0's `Cargo.lock` has 1.0.154, line 8's pin is 1.0.151,
   and one workspace has one lock. The source diff 1.0.151..1.0.154 changes
   no float parsing or printing: `-0` handling under `arbitrary_precision`
@@ -1255,9 +1262,9 @@ Decision:
    engine-v9` does too. Line 8 keeps its checks in `python.rs` (D8).
 4. Fixtures `tests/fixtures/recordings/synthetic_v9`: every v9 test file
    that calls `compute_ideal_orders_json`, recorded with the wheel built
-   from `58b5cba` (default features): 346 calls recorded, 147 discarded
-   (raised), 279 unique inputs kept (67 same-hash repeats dropped, as for
-   `synthetic_v8`). `diffcheck --features engine-v9`: 279 ok, 0 failed.
+   from `5003500` (default features): 346 calls recorded, 147 discarded
+   (raised), 279 unique inputs kept (same-hash repeats dropped, as for
+   `synthetic_v8`; counts in its `MANIFEST.json`). `diffcheck --features engine-v9`: 279 ok, 0 failed.
 5. Deployment shape: image tag `v900` (moving, like `v810`), pbtb-rust
    engine key `9rs`. Line 8 (`v810`, `8rs`) keeps running the grid bots
    and only takes maintenance fixes.
