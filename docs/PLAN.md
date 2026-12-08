@@ -172,10 +172,10 @@ Assessment (2026-12-08): https://claude.ai/artifact/5gLHbopKxYqvRzdWiLn3pT
 Scope is the runner layer only; the strategy is the engine crate (D2).
 
 - [x] **L9.0 engine as a library.** (2026-12-08) Branch
-      `pb-runner/rlib-v9.0.0` (`7d6f664`); workspace dependency
+      `pb-runner/rlib-v9.0.0` (pinned at `58b5cba`); workspace dependency
       `passivbot_rust_v9`; `pb-diffcheck --features engine-v9`.
       Acceptance: `diffcheck --features engine-v9 --dir
-      tests/fixtures/recordings/synthetic_v9` 346 ok, 0 failed; line 8
+      tests/fixtures/recordings/synthetic_v9` 279 ok, 0 failed; line 8
       diffcheck on `synthetic_v8` and every `fake_v8` set unchanged.
 - [ ] **L9.1 config and snapshot.** v9 `bot_params` (nested canonical
       schema; accept only `clean-config` output), `OrchestratorInput` v9

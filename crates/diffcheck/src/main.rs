@@ -97,16 +97,22 @@ fn replay(rec: &pb_snapshot::RecordedCall) -> Result<()> {
         .output_text
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("no .out.json (engine raised?)"))?;
-    // Same call as `compute_ideal_orders_json` in python.rs: parse the raw
-    // text with `from_str` (deny_unknown_fields). serde_json's default float
-    // parsing is best-effort (+-1 ulp on some literals), so going through
-    // `serde_json::Value` first would NOT reproduce the wheel's inputs.
+    // Parse the raw text with `from_str` (deny_unknown_fields), as
+    // `compute_ideal_orders_json` in python.rs does. serde_json's default
+    // float parsing is best-effort (+-1 ulp on some literals), so going
+    // through `serde_json::Value` first would NOT reproduce the wheel's inputs.
     let input: OrchestratorInput = serde_json::from_str(&rec.input_text)
         .map_err(|e| anyhow::anyhow!("input does not parse as OrchestratorInput: {e}"))?;
+    // Line 9 exposes the wrapper's input checks as pure Rust; line 8 keeps
+    // them in python.rs, so a line-8 replay skips them (D8).
+    #[cfg(feature = "engine-v9")]
+    passivbot_rust::orchestrator_input::validate(&input)
+        .map_err(|e| anyhow::anyhow!("input rejected by the engine's input checks: {e}"))?;
     let out = compute_ideal_orders(&input)
         .map_err(|e| anyhow::anyhow!("compute_ideal_orders failed: {e:?}"))?;
     // The recorded text was produced by `serde_json::to_string` of the same
-    // struct in the same serde_json version: identical f64s => identical bytes.
+    // struct. Every serde_json version a line's recordings and replays use
+    // prints f64 the same way (D8, D27): identical f64s => identical bytes.
     let produced_text = serde_json::to_string(&out)?;
     if produced_text == recorded_text {
         return Ok(());

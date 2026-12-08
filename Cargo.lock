@@ -1839,22 +1839,7 @@ dependencies = [
 [[package]]
 name = "passivbot_rust"
 version = "0.1.0"
-source = "git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v8.1.0#e808cfd33fcd2bc086619cd56131744549161826"
-dependencies = [
- "log",
- "memmap",
- "ndarray",
- "num_enum",
- "serde",
- "serde_json",
- "strum",
- "strum_macros",
-]
-
-[[package]]
-name = "passivbot_rust"
-version = "0.1.0"
-source = "git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v9.0.0#7d6f664f40e9f668e6648f9fa2a3fe394d57e788"
+source = "git+https://github.com/iengai/passivbot.git?rev=58b5cba9405dc0b7b7fd9e2a28574a19e0729738#58b5cba9405dc0b7b7fd9e2a28574a19e0729738"
 dependencies = [
  "log",
  "ndarray",
@@ -1867,13 +1852,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "passivbot_rust"
+version = "0.1.0"
+source = "git+https://github.com/iengai/passivbot.git?rev=e808cfd33fcd2bc086619cd56131744549161826#e808cfd33fcd2bc086619cd56131744549161826"
+dependencies = [
+ "log",
+ "memmap",
+ "ndarray",
+ "num_enum",
+ "serde",
+ "serde_json",
+ "strum",
+ "strum_macros",
+]
+
+[[package]]
 name = "pb-diffcheck"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v8.1.0)",
- "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v9.0.0)",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=58b5cba9405dc0b7b7fd9e2a28574a19e0729738)",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=e808cfd33fcd2bc086619cd56131744549161826)",
  "pb-snapshot",
  "serde_json",
 ]
@@ -1905,7 +1905,7 @@ dependencies = [
  "aws-config",
  "aws-sdk-s3",
  "clap",
- "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?branch=pb-runner%2Frlib-v8.1.0)",
+ "passivbot_rust 0.1.0 (git+https://github.com/iengai/passivbot.git?rev=e808cfd33fcd2bc086619cd56131744549161826)",
  "pb-exchange-bybit",
  "pb-snapshot",
  "serde",

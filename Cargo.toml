@@ -40,11 +40,12 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # --- Pinned upstream engines (Phase 1 enables these; see docs/PLAN.md) -------
 # passivbot strategy engine. MUST stay pinned to the tag the live strategies
 # were optimized on. Requires the `rlib` feature branch (docs/PLAN.md P1.1).
-passivbot_rust = { git = "https://github.com/iengai/passivbot.git", branch = "pb-runner/rlib-v8.1.0", default-features = false }
+passivbot_rust = { git = "https://github.com/iengai/passivbot.git", rev = "e808cfd33fcd2bc086619cd56131744549161826", default-features = false }  # branch pb-runner/rlib-v8.1.0
 # Engine line 9 (v9.0.0, TM bots). Same crate name, so it is renamed; a
 # binary compiles exactly one line (D6). Shares this workspace's serde_json
-# pin with line 8 (D27).
-passivbot_rust_v9 = { package = "passivbot_rust", git = "https://github.com/iengai/passivbot.git", branch = "pb-runner/rlib-v9.0.0", default-features = false }
+# pin with line 8 (D27). Both lines are pinned by commit; the comment names
+# the fork branch the commit lives on.
+passivbot_rust_v9 = { package = "passivbot_rust", git = "https://github.com/iengai/passivbot.git", rev = "58b5cba9405dc0b7b7fd9e2a28574a19e0729738", default-features = false }  # branch pb-runner/rlib-v9.0.0
 #
 # ccxt official Rust port (transpiled, preview). Pin a COMMIT, not a branch:
 # the rust/ tree receives automated regeneration commits daily.

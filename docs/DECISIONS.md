@@ -1207,17 +1207,28 @@ Facts:
   Python v9 image).
 - v9 moved into the engine crate much of what line 8 had to port from
   Python: the HSL replay and evaluation (`hsl_v9_live.rs`,
-  `hsl_v9_continuity.rs`), the realized-loss memory and unstuck allowance
-  (`realized_memory_v9`, `calc_auto_unstuck_allowance_v9`), the adaptive
-  entry cooldown (inside `compute_ideal_orders`), RMS directionality and
-  coin-age admission. Line 9 calls these instead of porting Python.
-- The rlib branch `pb-runner/rlib-v9.0.0` (`iengai/passivbot` commit
-  `7d6f664`) is the v8.1.0 plumbing (e808cfd) redone for v9, plus one new
-  kind of change: `HslV9Replay`, `HslCandleSource` and `HslPriceGrid` had
-  their pure methods inside `#[pymethods]`; they move to a plain impl and
-  the gated `#[pymethods]` impl wraps them under the same Python names.
-  `cargo test --no-default-features` 471 passed; the default build and
-  `maturin develop --release` still build.
+  `hsl_v9_continuity.rs`), the realized-loss memory and unstuck allowance,
+  the loss-gate headroom and close reservation (`close_risk.rs`), the
+  adaptive entry cooldown (inside `compute_ideal_orders`), RMS
+  directionality and coin-age admission. Line 9 calls these instead of
+  porting Python.
+- The rlib branch `pb-runner/rlib-v9.0.0` (`iengai/passivbot`, pinned at
+  `58b5cba`) is build plumbing only, three commits on `v9.0.0`:
+  1. `7d6f664`: the v8.1.0 plumbing (e808cfd) redone for v9 (optional
+     pyo3/numpy behind `python`, `rlib` crate-type, Python-only items
+     gated).
+  2. `73e0f11` + `58b5cba` (the file the first one left out): every
+     Python-only entry point the v9 live bot uses gets a pure-Rust twin that
+     its pyfunction wrapper calls: `orchestrator_input::validate` (the input
+     checks `compute_ideal_orders_json` runs, moved out of `python.rs`),
+     `hsl_v9_live::{evaluate_json, evaluate_grids_json,
+     realized_memory_json}`, `HslV9Replay::{evaluate_json,
+     evaluate_grids_json}`, `HslCandleSource::project_native`,
+     `close_risk::{project_close_reservation, loss_gate_headroom}`,
+     `risk::calc_unstucking_close`; `hsl_decay::allowance_for` already was.
+  Verified: `cargo test --no-default-features` 474 passed; the default
+  build has no warnings; `maturin develop --release` builds and the 27
+  upstream test files that call these bindings pass.
 - `serde_json`: v9.0.0's `Cargo.lock` has 1.0.154, line 8's pin is 1.0.151,
   and one workspace has one lock. The source diff 1.0.151..1.0.154 changes
   no float parsing or printing: `-0` handling under `arbitrary_precision`
@@ -1228,17 +1239,25 @@ Facts:
 Decision:
 
 1. Line 9 is a second renamed dependency, `passivbot_rust_v9`
-   (`package = "passivbot_rust"`, branch `pb-runner/rlib-v9.0.0`). A binary
-   compiles exactly one line (D6): `engine-v9` features are exclusive with
-   `engine` / `engine-v8`, and code reaches the crate as `passivbot_rust`
+   (`package = "passivbot_rust"`), pinned by `rev` like line 8 now is
+   (AGENTS.md "pin, do not track"); the fork branch is named in a comment.
+   A binary compiles exactly one line (D6). Today only `pb-diffcheck`
+   enforces it (`engine` and `engine-v9` are exclusive by
+   `compile_error!`); `crates/runner` has `default = ["engine-v8"]` and no
+   `engine-v9` yet, and gets the same guard, with no default line, when
+   line 9 code lands there. Code reaches the crate as `passivbot_rust`
    through `extern crate passivbot_rust_v9 as passivbot_rust`.
-2. Both lines share `serde_json` 1.0.151 (the D8 rule now reads "the pin is
-   checked against every line's tag"). Evidence: line-9 diffcheck below is
-   byte-identical against recordings made by the 1.0.154 wheel.
-3. Fixtures `tests/fixtures/recordings/synthetic_v9` (346 unique calls)
-   come from every v9 test file that calls `compute_ideal_orders_json`,
-   recorded with the wheel built from the rlib branch (default features).
-   `diffcheck --features engine-v9`: 346 ok, 0 failed.
-4. Deployment shape: image tag `v900` (moving, like `v810`), pbtb-rust
+2. Both lines share `serde_json` 1.0.151; the D8 pin is checked against
+   every line's tag. Evidence: the line-9 replay below is byte-identical
+   against recordings made by the 1.0.154 wheel.
+3. A line-9 caller runs `orchestrator_input::validate` before
+   `compute_ideal_orders`, as the wheel does; `pb-diffcheck --features
+   engine-v9` does too. Line 8 keeps its checks in `python.rs` (D8).
+4. Fixtures `tests/fixtures/recordings/synthetic_v9`: every v9 test file
+   that calls `compute_ideal_orders_json`, recorded with the wheel built
+   from `58b5cba` (default features): 346 calls recorded, 147 discarded
+   (raised), 279 unique inputs kept (67 same-hash repeats dropped, as for
+   `synthetic_v8`). `diffcheck --features engine-v9`: 279 ok, 0 failed.
+5. Deployment shape: image tag `v900` (moving, like `v810`), pbtb-rust
    engine key `9rs`. Line 8 (`v810`, `8rs`) keeps running the grid bots
    and only takes maintenance fixes.
